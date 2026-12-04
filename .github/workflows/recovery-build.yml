@@ -18,11 +18,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Configure
         run: cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release
       - name: Build
-        run: cmake --build build/host --parallel 2
+        run: bash tools/ci_build.sh build/host
       - name: Test packaging
         run: python3 -m unittest discover -s tests -v
 
@@ -37,7 +37,7 @@ jobs:
     env:
       NDK_VERSION: 27.2.12479018
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install pinned Android NDK
         shell: bash
         run: |
@@ -52,7 +52,7 @@ jobs:
             -DANDROID_PLATFORM=android-28 \
             -DCMAKE_BUILD_TYPE=Release
       - name: Build static recovery executable
-        run: cmake --build "build/${{ matrix.abi }}" --parallel 2
+        run: bash tools/ci_build.sh "build/${{ matrix.abi }}"
       - name: Package recovery ZIP
         run: bash tools/android_building.sh "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/build/${{ matrix.abi }}" "${{ matrix.abi }}"
       - name: Check static executable and ZIP
