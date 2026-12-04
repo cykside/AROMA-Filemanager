@@ -1421,6 +1421,8 @@ byte aw_calibtools(AWINDOWP parent) {
            NULL);
   return 1;
 }
+/* Obsolete calibration uses touch APIs removed from this input driver. */
+#if 0
 byte aw_calibtools_old(AWINDOWP parent) {
   int USE_HACK = aw_confirm(
                    parent,
@@ -1525,6 +1527,7 @@ doneit:
   
   return isvalid;
 }
+#endif
 byte aw_menu(AWINDOWP parent, char * title, AWMENUITEMP mi, int n) {
   if (n < 1) {
     return 0;

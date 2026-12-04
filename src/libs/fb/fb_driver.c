@@ -61,19 +61,23 @@ byte LINUXFBDR_init(LIBAROMA_FBP me) {
 
   /* open framebuffer device */
   mi->fb = open(LINUXFBDR_DEVICE, O_RDWR, 0);
-  if (mi->fb < 1) {
+  if (mi->fb < 0) {
     /* if not works, try non android standard device path */
     mi->fb = open(LINUXFBDR_DEVICE_NON_ANDROID, O_RDWR, 0);
   }
-  if (mi->fb < 1) {
+  if (mi->fb < 0) {
     /* cannot find device */
     ALOGE("LINUXFBDR no framebuffer device");
     goto error; /* exit if error */
   }
   
   /* get framebuffer var & fix data */
-  ioctl(mi->fb, FBIOGET_FSCREENINFO, &mi->fix); /* fix info */
-  ioctl(mi->fb, FBIOGET_VSCREENINFO, &mi->var); /* var info */
+  if (ioctl(mi->fb, FBIOGET_FSCREENINFO, &mi->fix) < 0 ||
+      ioctl(mi->fb, FBIOGET_VSCREENINFO, &mi->var) < 0 ||
+      !mi->var.xres || !mi->var.yres) {
+    ALOGE("LINUXFBDR cannot query framebuffer geometry");
+    goto error;
+  }
   
   /* set libaroma framebuffer instance values */
   me->w        = mi->var.xres;  /* width */
@@ -120,7 +124,8 @@ byte LINUXFBDR_init(LIBAROMA_FBP me) {
                     mi->fb, 0
                   );
   
-    if (!mi->buffer) {
+    if (mi->buffer == MAP_FAILED) {
+      mi->buffer = NULL;
       ALOGE("LINUXFBDR mmap framebuffer memory error");
       goto error;
     }
@@ -162,6 +167,10 @@ byte LINUXFBDR_init(LIBAROMA_FBP me) {
   goto ok;
   /* return */
 error:
+  if (mi->fb >= 0) close(mi->fb);
+  pthread_cond_destroy(&mi->cond);
+  pthread_mutex_destroy(&mi->mutex);
+  me->internal = NULL;
   free(mi);
   return 0;
 ok:

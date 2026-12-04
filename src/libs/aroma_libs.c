@@ -26,6 +26,7 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include "../aroma.h"
+#include <errno.h>
 
 int max(int a, int b) {
   return (a > b) ? a : b;
@@ -350,29 +351,26 @@ byte alib_diskfree(const char * path, unsigned long * ret, int division){
   }
 }
 */
+/* Recovery tools may live in /system/bin rather than the legacy /sbin.
+ * Use absolute paths only: never execute a tool from the browsed directory. */
 void alib_exec(char * cmd, char * arg) {
-  char ** args2 = malloc(sizeof(char *) * 3);
-  args2[0]    = cmd;
-  args2[1]    = arg;
-  args2[2]    = NULL;
-  int pipefd[2];
-  pipe(pipefd);
   pid_t pid = fork();
-  
   if (pid == 0) {
-    close(pipefd[0]);
-    execv(args2[0], args2);
-    _exit(-1);
+    const char * name = strrchr(cmd, '/');
+    char path[256];
+    const char * dirs[] = {"/sbin", "/system/bin", "/bin", "/system/xbin"};
+    size_t i;
+    name = name ? name + 1 : cmd;
+    execl(cmd, name, arg, (char *) NULL);
+    for (i = 0; i < sizeof(dirs) / sizeof(dirs[0]); ++i) {
+      snprintf(path, sizeof(path), "%s/%s", dirs[i], name);
+      execl(path, name, arg, (char *) NULL);
+    }
+    _exit(127);
   }
-  
-  close(pipefd[1]);
-  char  buffer[16];
-  FILE * from_child = fdopen(pipefd[0], "r");
-  
-  while (fgets(buffer, sizeof(buffer), from_child) != NULL) {}
-  
-  fclose(from_child);
-  free(args2);
+  if (pid > 0) {
+    while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) {}
+  }
 }
 //-- KINETIC CALCULATOR
 void akinetic_downhandler(AKINETIC * p, int mouseY) {

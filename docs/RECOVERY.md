@@ -1,0 +1,58 @@
+# TWRP / PBRP: Android 9–17 compatibility work
+
+This is a native recovery application, not an Android framework app. The target
+range is recoveries used with Android 9 through 17; this is **not** a claim of
+verified support on every release or device. The updater protocol remains 1/2/3,
+not the Android OS version. Stock recovery and fastbootd are not targets.
+
+## Requirements and current limitations
+
+* TWRP or PBRP must allow unsigned legacy update-binary ZIPs and direct display
+  and input access. Match the binary ABI to the **recovery**, not the installed OS.
+* The existing backend requires a usable `/dev/graphics/fb0` or `/dev/fb0`
+  framebuffer (16/32-bit) or its supported legacy Qualcomm overlay. DRM/KMS-only
+  display hardware is **not supported yet**. Startup now reports failure instead
+  of continuing with an uninitialized graphics context.
+* Recovery must mount/decrypt storage first. AROMA does not implement FBE/metadata
+  decryption, dynamic-partition setup, AVB changes, or logical partition mapping.
+  Do not remount system/vendor read-write on modern devices to work around this.
+* No Android release check is used: display, kernel, ABI, SELinux policy and
+  recovery capabilities determine compatibility. Android 9–17 device testing
+  remains required, including touch, orientation, display return and encryption.
+
+## Standalone NDK build
+
+Install CMake and an Android NDK with clang. Example for a 64-bit ARM recovery:
+
+```sh
+cmake -S . -B build/arm64-v8a \
+  -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 \
+  -DCMAKE_BUILD_TYPE=Release
+cmake --build build/arm64-v8a --parallel
+bash tools/android_building.sh "$PWD" "$PWD/build/arm64-v8a" arm64-v8a
+```
+
+Use `armeabi-v7a` for 32-bit ARM recovery; build each ABI separately. API 28 is
+the Android 9 baseline, not an upper version limit. Static linking avoids needing
+the installed system's dynamic linker. The CMake path uses portable C graphics
+and compression routines, not ARMv7-only assembly on ARM64.
+
+The ZIP is `build/arm64-v8a/aromafm_arm64-v8a.zip`. Install from TWRP/PBRP's ZIP
+installer. Do not flash a host-test ZIP. The legacy Android.mk build is retained;
+its NEON assembly is restricted to 32-bit ARM. Packaging preserves the executable
+for incremental builds and includes both standard recovery ZIP entries.
+
+## Validation
+
+```sh
+cmake -S . -B build/host
+cmake --build build/host --parallel
+python3 -m unittest discover -s tests -v
+```
+
+Host compilation and packaging tests do not validate Android linking or hardware.
+Before publishing device builds, test each ABI on real TWRP and PBRP devices:
+launch/exit, restoration of recovery display, touch and keys, terminal, mounted
+storage browsing, and copy/delete operations on disposable files only. Verify
+that a missing framebuffer reports an error without stopping the recovery UI.

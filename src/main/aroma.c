@@ -53,7 +53,11 @@ char * getArgv(int id) {
 void a_splash(char * spipe) {
   int fd      = atoi(spipe);
   acmd_pipe   = fdopen(fd, "wb");
-  setlinebuf(acmd_pipe);
+  if (!acmd_pipe) {
+    fprintf(stderr, "Invalid recovery output pipe\n");
+    exit(2);
+  }
+  setvbuf(acmd_pipe, NULL, _IOLBF, 0);
   //#-- Print Info Into Recovery
   fprintf(apipe(), "ui_print\n");
   fprintf(apipe(), "ui_print " AROMA_NAME " version " AROMA_VERSION "\n");
@@ -67,13 +71,17 @@ void a_splash(char * spipe) {
 //*
 //* Init All Resources
 //*
-void a_init_all() {
+int a_init_all() {
   //-- Init Graphic Framebuffer
-  ag_init();
+  if (!ag_init()) {
+    fprintf(apipe(), "ui_print AROMA: framebuffer unavailable; DRM-only displays are not supported.\n");
+    return 0;
+  }
   LOGS("Graph Initialized\n");
   //-- Init Input Event Handler
   ui_init();
   LOGS("Input Initialized\n");
+  return 1;
 }
 
 //*
@@ -120,7 +128,7 @@ int main(int argc, char ** argv) {
     return 1;
   }
   
-  //* Check CWM Version
+  //* Check recovery updater protocol (not the Android version)
   if ((argv[1][0] != '1' && argv[1][0] != '2' && argv[1][0] != '3') || argv[1][1] != '\0') {
     LOGE("Wrong Updater Binary API!!! Expected 1, 2, or 3, But got %s\n", argv[1]);
     return 2;
@@ -138,7 +146,11 @@ int main(int argc, char ** argv) {
   if (az_init(argv[3])) {
     //* Initializing All Resources
     LOGS("Initializing Resource\n");
-    a_init_all();
+    if (!a_init_all()) {
+      az_close();
+      remove_directory(AROMA_TMP);
+      return 1;
+    }
     
     //* Mute Parent Thread
     if (parent_pid) {

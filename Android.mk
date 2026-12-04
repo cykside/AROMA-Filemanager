@@ -3,17 +3,19 @@ include $(CLEAR_VARS)
 
   ## Check for ARM NEON
   AROMA_ARM_NEON      := false
+  ifeq ($(TARGET_ARCH),arm)
   ifeq ($(ARCH_ARM_HAVE_NEON),true)
     AROMA_ARM_NEON    := true
   endif
-  
+  endif
+
   ##
   ## Force Compiling Without ARM NEON
   ##   -- Uncomment This Line --
   ##
   # AROMA_ARM_NEON      := false
   #
-  
+
   ##
   ## VERSIONING
   ##
@@ -24,7 +26,7 @@ include $(CLEAR_VARS)
 
   ## LOCAL PATH COPY
   AROMAFM_LOCALPATH := $(LOCAL_PATH)
-  
+
   ## binary output path
   AROMA_OUT_PATH := $(TARGET_RECOVERY_ROOT_OUT)/../../aromafm_out
 
@@ -41,7 +43,7 @@ include $(CLEAR_VARS)
   ifeq ($(AROMA_ARM_NEON),true)
     LOCAL_SRC_FILES += libs/zlib/inflate_fast_copy_neon.s
   endif
-  
+
   ## PNG SOURCE FILES
   LOCAL_SRC_FILES += \
     libs/png/png.c \
@@ -61,7 +63,7 @@ include $(CLEAR_VARS)
   ifeq ($(AROMA_ARM_NEON),true)
     LOCAL_SRC_FILES += libs/png/png_read_filter_row_neon.s
   endif
-    
+
   ## MINUTF8 & MINZIP SOURCE FILES
   LOCAL_SRC_FILES += \
     libs/minutf8/minutf8.c \
@@ -70,7 +72,7 @@ include $(CLEAR_VARS)
     libs/minzip/Inlines.c \
     libs/minzip/SysUtil.c \
     libs/minzip/Zip.c
-  
+
   ## FREETYPE SOURCE FILES
   LOCAL_SRC_FILES += \
     libs/freetype/autofit/autofit.c \
@@ -93,7 +95,7 @@ include $(CLEAR_VARS)
     libs/freetype/smooth/smooth.c \
     libs/freetype/truetype/truetype.c \
     libs/freetype/base/ftlcdfil.c
-  
+
   ## AROMA CONTROLS SOURCE FILES
   LOCAL_SRC_FILES += \
     src/aroma_openpty.c \
@@ -113,7 +115,7 @@ include $(CLEAR_VARS)
     src/controls/aroma_control_progress.c \
     src/controls/aroma_control_textbox.c \
     src/controls/aroma_control_threads.c
-  
+
   ## AROMA LIBRARIES SOURCE FILES
   LOCAL_SRC_FILES += \
     src/libs/aroma_array.c \
@@ -125,7 +127,7 @@ include $(CLEAR_VARS)
     src/libs/aroma_memory.c \
     src/libs/aroma_png.c \
     src/libs/aroma_zip.c
-  
+
   ## AROMA FILEMANAGER SOURCE FILES
   LOCAL_SRC_FILES += \
     src/main/aroma.c \
@@ -135,33 +137,31 @@ include $(CLEAR_VARS)
   LOCAL_MODULE                  := aroma_filemanager
   LOCAL_MODULE_TAGS             := eng
   LOCAL_FORCE_STATIC_EXECUTABLE := true
-  
+
   ## INCLUDES & OUTPUT PATH
-  LOCAL_C_INCLUDES              := $(AROMAFM_LOCALPATH)/include
+  LOCAL_C_INCLUDES              := $(AROMAFM_LOCALPATH)/include $(AROMAFM_LOCALPATH)/src
   LOCAL_MODULE_PATH             := $(AROMA_OUT_PATH)
-  
+
   ## COMPILER FLAGS
-  LOCAL_CFLAGS                  := -O2 
-  LOCAL_CFLAGS                  += -DFT2_BUILD_LIBRARY=1 -DDARWIN_NO_CARBON 
+  LOCAL_CFLAGS                  := -O2 -fcommon -fgnu89-inline
+  LOCAL_CFLAGS                  += -D_GNU_SOURCE -DFT2_BUILD_LIBRARY=1 -DDARWIN_NO_CARBON
   LOCAL_CFLAGS                  += -fdata-sections -ffunction-sections
   LOCAL_CFLAGS                  += -Wl,--gc-sections -fPIC -DPIC
   LOCAL_CFLAGS                  += -D_AROMA_NODEBUG
-  
+
   ## SET VERSION
   LOCAL_CFLAGS += -DAROMA_NAME="\"$(AROMA_NAME)\""
   LOCAL_CFLAGS += -DAROMA_VERSION="\"$(AROMA_VERSION)\""
   LOCAL_CFLAGS += -DAROMA_BUILD="\"$(AROMA_BUILD)\""
   LOCAL_CFLAGS += -DAROMA_BUILD_CN="\"$(AROMA_CN)\""
-  
+
   ifeq ($(AROMA_ARM_NEON),true)
     LOCAL_CFLAGS                  += -mfloat-abi=softfp -mfpu=neon -D__ARM_HAVE_NEON
   endif
-  
+
   ## INCLUDED LIBRARIES
   LOCAL_STATIC_LIBRARIES        := libm libc
-  
-## Remove Old Build
-$(shell rm -rf $(PRODUCT_OUT)/obj/EXECUTABLES/$(LOCAL_MODULE)_intermediates)
+
 
 ## Create zip installer
 AROMA_DEVICE_NAME   := $(shell echo $(TARGET_PRODUCT) | cut -d _ -f 2)

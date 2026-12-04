@@ -30,6 +30,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <ctype.h>
+#include <signal.h>
+#include <sys/stat.h>
+#include <fcntl.h>
 #include <math.h>
 #include <string.h>
 #include <unistd.h>
@@ -1062,5 +1066,36 @@ int aconsole_isescape(ACONTROLP ctl);
 
 #include "libs/fb/engine.h"
 #include "libs/fb/fb.h"
+
+/* Shared entry points required by modern C compilers. */
+byte ag_draw_opa(
+  CANVAS * d,
+  CANVAS * s,
+  int dx,
+  int dy,
+  byte alpha,
+  byte withdest
+);
+byte ag_draw_strecth_ex(
+  CANVAS * d,
+  CANVAS * s,
+  int dx,
+  int dy,
+  int dw,
+  int dh,
+  int sx,
+  int sy,
+  int sw,
+  int sh,
+  byte alpha,
+  byte withdest
+);
+byte ag_blur(CANVAS * d, CANVAS * s, int radius);
+void imgbtn_ondraw(void * x);
+void apng_closefont(PNGFONTS * p);
+void aw_redraw(AWINDOWP win);
+dword aw_dispatch_ex(AWINDOWP win, int miny);
+void aw_show_ex2(AWINDOWP win, byte anitype, int x, int pos, int w, int h, ACONTROLP firstFocus);
+void aconsole_ondraw(void * x);
 
 #endif // __AROMA_H__
