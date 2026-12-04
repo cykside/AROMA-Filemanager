@@ -375,27 +375,35 @@ void LINUXFBDP_set_dpi(LIBAROMA_FBP me) {
     me->dpi = dpi_fallback;
   }
 #ifdef __ANDROID__
-  /* android dpi from default.prop/build.prop */
-  char * sf_lcd=libaroma_getprop("ro.sf.lcd_density",
-    libaroma_stream_file("/default.prop"), 1);
-  if (sf_lcd==NULL){
-    /* try /system/build.prop */
-    sf_lcd=libaroma_getprop("ro.sf.lcd_density",
-      libaroma_stream_file("/system/build.prop"), 1);
-  }
-  if (sf_lcd!=NULL){
-    int new_dpi = atoi(sf_lcd);
-    free(sf_lcd);
-    if ((new_dpi>=160)&&(new_dpi<=980)){
-      ALOGI("android getprop ro.sf.lcd_density: %i - OK",new_dpi);
-      me->dpi=new_dpi;
+  /* Read recovery properties directly; the old libaroma stream/property
+   * functions are not part of this application. Keep the framebuffer fallback
+   * when properties are absent or the installed system is not mounted. */
+  const char * prop_files[] = {
+    "/default.prop", "/prop.default", "/system/etc/prop.default",
+    "/system/build.prop"
+  };
+  size_t i;
+  for (i = 0; i < sizeof(prop_files) / sizeof(prop_files[0]); ++i) {
+    FILE * fp = fopen(prop_files[i], "r");
+    char line[256];
+    int new_dpi = 0;
+    if (!fp) continue;
+    while (fgets(line, sizeof(line), fp)) {
+      char value[32];
+      if (sscanf(line, " ro.sf.lcd_density = %31s", value) == 1) {
+        char * end;
+        long parsed = strtol(value, &end, 10);
+        if (*end == '\0' && parsed >= 160 && parsed <= 960) {
+          new_dpi = (int) parsed;
+          break;
+        }
+      }
     }
-    else{
-      ALOGI("android getprop ro.sf.lcd_density: %i - INVALID",new_dpi);
+    fclose(fp);
+    if (new_dpi) {
+      me->dpi = new_dpi;
+      break;
     }
-  }
-  else{
-    ALOGI("android getprop ro.sf.lcd_density not found");
   }
 #endif
 } /* End of LINUXFBDP_set_dpi */
