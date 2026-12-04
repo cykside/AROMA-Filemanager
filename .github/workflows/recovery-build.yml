@@ -4,6 +4,19 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish a GitHub Release after all tests pass
+        type: boolean
+        default: false
+      release_tag:
+        description: New release tag (required when publishing, e.g. v1.92-recovery.1)
+        type: string
+        default: ''
+      prerelease:
+        description: Mark the release as prerelease (recommended for untested hardware)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -120,3 +133,75 @@ jobs:
             build/${{ matrix.abi }}/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    name: Publish manual release
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+    needs: [host-tests, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      PRERELEASE: ${{ inputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Validate new release tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTHON'
+          import os
+          import re
+          tag = os.environ["RELEASE_TAG"]
+          if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", tag) or ".." in tag or tag.endswith("."):
+              raise SystemExit("Use a new 1-64 character tag containing letters, numbers, dots, underscores or hyphens")
+          PYTHON
+          if git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
+            echo "::error::Tag already exists; choose a new release tag"
+            exit 1
+          fi
+      - name: Download tested recovery packages
+        uses: actions/download-artifact@v5
+        with:
+          pattern: aromafm-*
+          path: release-assets
+      - name: Verify packages and collect checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir publish
+          for abi in armeabi-v7a arm64-v8a; do
+            dir="release-assets/aromafm-$abi"
+            (cd "$dir" && sha256sum --strict --check SHA256SUMS)
+            unzip -t "$dir/aromafm_$abi.zip"
+            cp "$dir/aromafm_$abi.zip" publish/
+          done
+          (cd publish && sha256sum aromafm_*.zip > SHA256SUMS)
+          cat > publish/NOTES.md <<'NOTES'
+          ## AROMA Filemanager — TWRP / PBRP
+
+          Download the ZIP matching your recovery ABI, not just your installed Android OS.
+          Both ARM and ARM64 packages passed host regression, sanitizer checks and
+          device-free QEMU runtime tests before this release was created.
+
+          **Limitations:** Not hardware-certified for Android 9–17. DRM/KMS-only
+          displays are unsupported. Display, touch, decryption and partition access
+          still require validation on a compatible recovery/device.
+          See docs/RECOVERY.md in the source for requirements and test scope.
+          NOTES
+      - name: Create draft with tested assets, then publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          flags=()
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          gh release create "$RELEASE_TAG" \
+            --target "$GITHUB_SHA" --title "AROMA Filemanager $RELEASE_TAG" \
+            --notes-file publish/NOTES.md --draft "${flags[@]}" \
+            publish/aromafm_armeabi-v7a.zip publish/aromafm_arm64-v8a.zip publish/SHA256SUMS
+          gh release edit "$RELEASE_TAG" --draft=false

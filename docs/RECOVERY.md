@@ -112,3 +112,20 @@ This is **not** a full-system TWRP/PBRP boot or a simulation of Android versions
 9–17. It does not validate successful graphical startup, rendering, touch/input
 hardware, SELinux, encryption, dynamic partitions, or restoration of the real
 recovery display. Those still require compatible recovery images or hardware.
+
+## Manual release build
+
+In **Actions → Recovery build → Run workflow**, select the intended branch/ref:
+
+* Leave `publish_release` off for a manual build/test with downloadable artifacts only.
+* Enable `publish_release` and enter a **new** `release_tag`, for example
+  `v1.92-recovery.1`, to publish a GitHub Release after host and both Android/QEMU
+  jobs succeed. Existing tags are rejected; no release assets are overwritten.
+* `prerelease` defaults to **true**, recommended until hardware validation is done.
+
+The release job downloads only the packages from that same workflow run, checks
+per-ABI checksums and ZIP integrity again, then attaches both ABI ZIPs and combined
+`SHA256SUMS`. It creates a draft with the assets before publishing. If publication
+fails after draft creation, inspect/remove the draft and its tag before retrying,
+or use a new tag. Ordinary pushes and pull requests never publish releases.
+Only the publication job receives `contents: write`; build/test jobs remain read-only.
