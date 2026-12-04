@@ -56,3 +56,14 @@ Before publishing device builds, test each ABI on real TWRP and PBRP devices:
 launch/exit, restoration of recovery display, touch and keys, terminal, mounted
 storage browsing, and copy/delete operations on disposable files only. Verify
 that a missing framebuffer reports an error without stopping the recovery UI.
+
+## GitHub Actions
+
+The **Recovery build** workflow runs on pushes, pull requests and manual
+`workflow_dispatch` runs. It builds and tests on Linux, then builds separate
+`armeabi-v7a` and `arm64-v8a` packages with pinned NDK `27.2.12479018` (API 28).
+Each Android job checks that no ELF interpreter is required, validates the ZIP,
+and uploads the ZIP plus `SHA256SUMS` as a 14-day artifact. Download the artifact
+for your recovery ABI from the Actions run and extract it to obtain the flashable
+ZIP; do not flash the outer artifact download. CI success is not hardware or
+Android 9–17 compatibility certification.

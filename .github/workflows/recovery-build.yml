@@ -1,0 +1,78 @@
+name: Recovery build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recovery-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host-tests:
+    name: Host build and packaging tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build/host --parallel 2
+      - name: Test packaging
+        run: python3 -m unittest discover -s tests -v
+
+  android:
+    name: Android / ${{ matrix.abi }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [armeabi-v7a, arm64-v8a]
+    env:
+      NDK_VERSION: 27.2.12479018
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION"
+      - name: Configure for Android 9 baseline
+        shell: bash
+        run: |
+          cmake -S . -B "build/${{ matrix.abi }}" \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/$NDK_VERSION/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI="${{ matrix.abi }}" \
+            -DANDROID_PLATFORM=android-28 \
+            -DCMAKE_BUILD_TYPE=Release
+      - name: Build static recovery executable
+        run: cmake --build "build/${{ matrix.abi }}" --parallel 2
+      - name: Package recovery ZIP
+        run: bash tools/android_building.sh "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/build/${{ matrix.abi }}" "${{ matrix.abi }}"
+      - name: Check static executable and ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="build/${{ matrix.abi }}/aroma_filemanager"
+          file "$binary"
+          if readelf -l "$binary" | grep -q INTERP; then
+            echo "::error::Recovery executable requires a dynamic linker"
+            exit 1
+          fi
+          unzip -t "build/${{ matrix.abi }}/aromafm_${{ matrix.abi }}.zip"
+          (cd "build/${{ matrix.abi }}" && sha256sum "aromafm_${{ matrix.abi }}.zip" > SHA256SUMS)
+      - name: Upload recovery package
+        uses: actions/upload-artifact@v4
+        with:
+          name: aromafm-${{ matrix.abi }}
+          path: |
+            build/${{ matrix.abi }}/aromafm_${{ matrix.abi }}.zip
+            build/${{ matrix.abi }}/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
