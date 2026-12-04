@@ -20,11 +20,32 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Configure
-        run: cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release -DAROMA_BUILD_TESTS=ON
       - name: Build
         run: bash tools/ci_build.sh build/host
       - name: Test packaging
         run: python3 -m unittest discover -s tests -v
+      - name: Test native ZIP and PTY runtime
+        run: python3 tests/recovery_runtime.py --build-dir build/host --report build/native-runtime.json
+      - name: Build sanitizer regression tests
+        run: |
+          cmake -S . -B build/sanitized -DAROMA_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+          cmake --build build/sanitized --target recovery_native_tests --parallel 2
+      - name: Test with AddressSanitizer and UndefinedBehaviorSanitizer
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: python3 tests/recovery_runtime.py --build-dir build/sanitized --report build/sanitized-runtime.json
+      - name: Upload host test reports
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: host-test-reports
+          path: build/*-runtime.json
+          if-no-files-found: warn
+          retention-days: 14
 
   android:
     name: Android / ${{ matrix.abi }}
@@ -33,7 +54,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        abi: [armeabi-v7a, arm64-v8a]
+        include:
+          - abi: armeabi-v7a
+            qemu: qemu-arm-static
+          - abi: arm64-v8a
+            qemu: qemu-aarch64-static
     env:
       NDK_VERSION: 27.2.12479018
     steps:
@@ -50,7 +75,7 @@ jobs:
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/$NDK_VERSION/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI="${{ matrix.abi }}" \
             -DANDROID_PLATFORM=android-28 \
-            -DCMAKE_BUILD_TYPE=Release
+            -DCMAKE_BUILD_TYPE=Release -DAROMA_BUILD_TESTS=ON
       - name: Build static recovery executable
         run: bash tools/ci_build.sh "build/${{ matrix.abi }}"
       - name: Package recovery ZIP
@@ -67,8 +92,27 @@ jobs:
           fi
           unzip -t "build/${{ matrix.abi }}/aromafm_${{ matrix.abi }}.zip"
           (cd "build/${{ matrix.abi }}" && sha256sum "aromafm_${{ matrix.abi }}.zip" > SHA256SUMS)
+      - name: Install QEMU user-mode emulators
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y qemu-user-static
+      - name: Emulate packaged updater and regression tests in isolated root
+        run: |
+          sudo python3 tests/recovery_runtime.py \
+            --build-dir "build/${{ matrix.abi }}" \
+            --package "build/${{ matrix.abi }}/aromafm_${{ matrix.abi }}.zip" \
+            --qemu "/usr/bin/${{ matrix.qemu }}" \
+            --report "build/${{ matrix.abi }}/qemu-runtime.json"
+      - name: Upload QEMU test report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: qemu-test-report-${{ matrix.abi }}
+          path: build/${{ matrix.abi }}/qemu-runtime.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Upload recovery package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: aromafm-${{ matrix.abi }}
           path: |

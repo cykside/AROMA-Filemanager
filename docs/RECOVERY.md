@@ -67,3 +67,48 @@ and uploads the ZIP plus `SHA256SUMS` as a 14-day artifact. Download the artifac
 for your recovery ABI from the Actions run and extract it to obtain the flashable
 ZIP; do not flash the outer artifact download. CI success is not hardware or
 Android 9–17 compatibility certification.
+
+## Device-free runtime testing
+
+CI now enables `AROMA_BUILD_TESTS` and runs:
+
+* Native archive regression: stored/deflated/empty entries, CRC corruption,
+  truncated/invalid/missing archives, entry bounds, too-small buffers and actual
+  file extraction. Checked arithmetic is exercised at signed/unsigned limits.
+* Native pseudo-terminal creation and data transfer (with a bounded select).
+* The same native test executable under QEMU ARM and AArch64, statically linked
+  against Android libc. In the device-less root, PTY absence must fail cleanly.
+* The **actual update-binary extracted from the generated ZIP**, byte-compared
+  against the build output, under both QEMU emulators. Cases cover missing
+  arguments, invalid updater API values, invalid pipe descriptors, bad archives,
+  and valid updater protocol 1/2/3 reaching a controlled framebuffer failure.
+* Native regression with AddressSanitizer, leak detection, and
+  UndefinedBehaviorSanitizer configured to stop on errors.
+
+QEMU tests run in a disposable `chroot` without host `/dev`, `/proc`, block
+devices, or storage mounts. They never enter the graphical UI: no framebuffer is
+present. Every invocation has a 20-second timeout. Test reports contain exit
+codes, durations and captured output; CI uploads these even on test failures.
+Recovery ZIP artifacts are uploaded only after all tests for that ABI pass.
+
+For local native regression (not the full updater):
+
+```sh
+cmake -S . -B build/host -DAROMA_BUILD_TESTS=ON
+cmake --build build/host --parallel
+python3 tests/recovery_runtime.py --build-dir build/host --report build/native-runtime.json
+```
+
+For QEMU, use a disposable Linux environment with `qemu-user-static`, root/chroot
+privileges and an Android NDK build with `-DAROMA_BUILD_TESTS=ON`:
+
+```sh
+sudo python3 tests/recovery_runtime.py --build-dir build/arm64-v8a \
+  --package build/arm64-v8a/aromafm_arm64-v8a.zip \
+  --qemu /usr/bin/qemu-aarch64-static --report build/qemu-runtime.json
+```
+
+This is **not** a full-system TWRP/PBRP boot or a simulation of Android versions
+9–17. It does not validate successful graphical startup, rendering, touch/input
+hardware, SELinux, encryption, dynamic partitions, or restoration of the real
+recovery display. Those still require compatible recovery images or hardware.

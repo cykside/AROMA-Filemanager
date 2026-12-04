@@ -56,6 +56,7 @@
  */
 #ifndef _SAFE_IOP_H
 #define _SAFE_IOP_H
+#include <stdint.h> /* uintmax_t: shift without signed overflow */
 #include <limits.h>  /* for CHAR_BIT */
 #include <assert.h>  /* for type enforcement */
 
@@ -77,7 +78,7 @@ typedef enum { SAFE_IOP_TYPE_S32 = 1,
  * mixed types or mixed sizes will unconditionally return 0;
  */
 #define OPAQUE_SAFE_IOP_PREFIX_MACRO_smax(_a) \
-  ((typeof(_a))(~((typeof(_a)) 1 << ((sizeof(typeof(_a)) * CHAR_BIT) - 1))))
+  ((typeof(_a))(~((uintmax_t) 1 << ((sizeof(typeof(_a)) * CHAR_BIT) - 1))))
 #define OPAQUE_SAFE_IOP_PREFIX_MACRO_smin(_a) \
   ((typeof(_a))(-__sio(m)(smax)(_a) - 1))
 #define OPAQUE_SAFE_IOP_PREFIX_MACRO_umax(_a) ((typeof(_a))(~((typeof(_a)) 0)))

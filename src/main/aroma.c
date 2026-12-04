@@ -21,6 +21,8 @@
  *
  */
 #include <sys/reboot.h>
+#include <errno.h>
+#include <limits.h>
 #ifndef _AROMA_NODEBUG
 #include <mcheck.h>
 #endif
@@ -51,8 +53,14 @@ char * getArgv(int id) {
 //* Show Text Splash
 //*
 void a_splash(char * spipe) {
-  int fd      = atoi(spipe);
-  acmd_pipe   = fdopen(fd, "wb");
+  char * end;
+  errno = 0;
+  long parsed_fd = strtol(spipe, &end, 10);
+  if (errno || end == spipe || *end != '\0' || parsed_fd < 0 || parsed_fd > INT_MAX) {
+    fprintf(stderr, "Invalid recovery output pipe\n");
+    exit(2);
+  }
+  acmd_pipe   = fdopen((int) parsed_fd, "wb");
   if (!acmd_pipe) {
     fprintf(stderr, "Invalid recovery output pipe\n");
     exit(2);
