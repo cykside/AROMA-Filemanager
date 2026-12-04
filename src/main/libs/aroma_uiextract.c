@@ -140,7 +140,7 @@ static void * aui_extract_thread(void * cookie){
       }
       else{
         /* file */ 
-        char * dn = dirname(abs_entry);
+        char * dn = aroma_dirname(abs_entry);
         mkpath(dn, EXTRACT_DIRMODE); /* create parent path */
         free(dn);
         if (mzIsZipEntrySymlink(ze)){

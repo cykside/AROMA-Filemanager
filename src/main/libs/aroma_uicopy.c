@@ -576,8 +576,8 @@ void auido_copy(char * dest, byte * tool_state) {
         copy_status[i] = 0;
         char * real_source =
           realpath(source_path[i], NULL);
-        char * dest_dn = dirname(dest_path[i]);
-        char * dest_bn = basename(dest_path[i]);
+        char * dest_dn = aroma_dirname(dest_path[i]);
+        char * dest_bn = aroma_basename(dest_path[i]);
         char * real_dn = realpath(dest_dn, NULL);
         int real_dest_n =
           strlen(real_dn) + strlen(dest_bn) + 2;

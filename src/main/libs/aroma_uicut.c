@@ -53,7 +53,7 @@ auido_next_cut_size(AFSDTP dt, int * curr_id, byte * copy_status,
         
         if (atouch_send_message(aw_msg(11, 0, 0, 0))) {
           *curr_id = i;
-          char * bsn = basename(source_path[i]);
+          char * bsn = aroma_basename(source_path[i]);
           
           if (bsn != NULL) {
             snprintf(dt->curr, 255, "%s",
@@ -520,8 +520,8 @@ void auido_cut(char * dest, byte * tool_state) {
         copy_status[i] = 0;
         char * real_source =
           realpath(source_path[i], NULL);
-        char * dest_dn = dirname(dest_path[i]);
-        char * dest_bn = basename(dest_path[i]);
+        char * dest_dn = aroma_dirname(dest_path[i]);
+        char * dest_bn = aroma_basename(dest_path[i]);
         char * real_dn = realpath(dest_dn, NULL);
         int real_dest_n =
           strlen(real_dn) + strlen(dest_bn) + 2;

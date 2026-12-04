@@ -65,7 +65,7 @@ int mkpath(const char *s, mode_t mode){
         if ((q = strdup(s)) == NULL)
                 exit(1);
 
-        if ((r = dirname(q)) == NULL)
+        if ((r = aroma_dirname(q)) == NULL)
                 goto out;
         
         if ((up = strdup(r)) == NULL)
@@ -225,7 +225,7 @@ void afs_filesize_do(AFSDTP dt, const char * path, byte ischild) {
     }
     
     //-- Set Current Filename
-    char * bsn = basename(path);
+    char * bsn = aroma_basename(path);
     
     if (bsn != NULL) {
       snprintf(dt->curr, 255, "%s", bsn);
@@ -312,7 +312,7 @@ void afs_filedelete_do(AFSDTP dt, const char * path, byte ischild) {
     }
     
     //-- Set Current Filename
-    char * bsn = basename(path);
+    char * bsn = aroma_basename(path);
     
     if (bsn != NULL) {
       snprintf(dt->curr, 255, "%s", bsn);
@@ -397,7 +397,7 @@ void afs_copy_do(AFSDTP dt, const char * path, const char * dest) {
   
   //-- Set Current Info
   if (1) {
-    char * bsn = basename(path);
+    char * bsn = aroma_basename(path);
     
     if (bsn != NULL) {
       snprintf(dt->curr, 255, "%s", bsn);

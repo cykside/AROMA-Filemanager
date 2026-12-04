@@ -41,7 +41,7 @@ int div2floor(int a) {
   return (a / 2);
 }
 
-char * dirname(const char * str) {
+char * aroma_dirname(const char * str) {
   char * newdirname = strdup(str);
   
   if (strlen(newdirname) <= 1) {
@@ -61,7 +61,7 @@ char * dirname(const char * str) {
 }
 
 
-char * basename(const char * path) {
+char * aroma_basename(const char * path) {
   int i;
   char * tp = strdup(path);
   char * out = NULL;

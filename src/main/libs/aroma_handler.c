@@ -62,8 +62,8 @@ void auia_chkcount(AUI_VARSP v) {
 //*
 byte auia_parent(AUI_VARSP v) {
   if (strlen(v->path) > 2) {
-    char * newdir = dirname(v->path);
-    char * basen = basename(v->path);
+    char * newdir = aroma_dirname(v->path);
+    char * basen = aroma_basename(v->path);
     
     if (basen != NULL) {
       snprintf(v->selfile, 256, "%s", basen);

@@ -147,7 +147,7 @@ byte auifav_fetch(ACONTROLP FB) {
       desc = strdup("/");
     }
     else {
-      dname = basename(tok);
+      dname = aroma_basename(tok);
       desc = aui_strip(tok, agw() - (agdp() * 46), 0);
     }
     

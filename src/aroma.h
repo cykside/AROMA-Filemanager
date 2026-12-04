@@ -731,8 +731,8 @@ int   remove_directory(const char * path);
 long  alib_tick();
 long alib_tickms();
 
-char * dirname(const char * str);
-char * basename(const char * path);
+char * aroma_dirname(const char * str);
+char * aroma_basename(const char * path);
 byte file_exists(const char * file);
 
 //
