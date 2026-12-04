@@ -50,6 +50,9 @@ def main():
         except subprocess.TimeoutExpired as exc:
             output = str(exc)
             passed, actual = False, "timeout"
+        except FileNotFoundError as exc:
+            output = str(exc)
+            passed, actual = False, "missing-binary"
         results.append(dict(name=name, passed=passed, expected_exit=code, actual_exit=actual,
                             seconds=round(time.monotonic() - start, 3), output=output))
         print(f"{'PASS' if passed else 'FAIL'} {name}", flush=True)

@@ -45,7 +45,7 @@ jobs:
           cmake -S . -B build/sanitized -DAROMA_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug \
             -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
-          cmake --build build/sanitized --target recovery_native_tests --parallel 2
+          cmake --build build/sanitized --target recovery_native_tests drm_backend_tests --parallel 2
       - name: Test with AddressSanitizer and UndefinedBehaviorSanitizer
         env:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
