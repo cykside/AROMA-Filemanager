@@ -219,7 +219,7 @@ byte libaroma_fb_sync_area(
     w = _libaroma_fb->w - x;
   }
   if (y + h > _libaroma_fb->h) {
-    h = _libaroma_fb->h - x;
+    h = _libaroma_fb->h - y;
   }
   if ((w < 1) || (h < 1)) {
     LOGV("libaroma_fb_sync_area calculated width/height < 0 (%i,%i)\n", w, h);

@@ -82,7 +82,7 @@ void a_splash(char * spipe) {
 int a_init_all() {
   //-- Init Graphic Framebuffer
   if (!ag_init()) {
-    fprintf(apipe(), "ui_print AROMA: framebuffer unavailable; DRM-only displays are not supported.\n");
+    fprintf(apipe(), "ui_print AROMA: framebuffer unavailable; no usable fbdev or DRM/KMS display was found.\n");
     return 0;
   }
   LOGS("Graph Initialized\n");

@@ -29,6 +29,7 @@
 #include "fb_colorspace/fb_16bit.c" /* 16 bit */
 #include "fb_colorspace/fb_32bit.c" /* 32 bit */
 #include "fb_qcom/fb_qcom.c" /* qcom overlay */
+#include "fb_drm/fb_drm.c" /* DRM/KMS for DRM-only devices */
 
 /*
  * Function    : LINUXFBDR_init
@@ -463,10 +464,24 @@ void LINUXFBDR_dump(LINUXFBDR_INTERNALP mi) {
 /*
  * Function    : __linux_fb_driver_init
  * Return Value: byte
- * Descriptions: init function for libaroma fb
+ * Descriptions: init function for libaroma fb.
+ *               Default order: legacy fbdev (incl. qcom overlay), then
+ *               DRM/KMS for DRM-only devices. AROMA_DISPLAY_BACKEND can
+ *               force "fbdev" or "drm" (anything else means auto).
  */
 byte __linux_fb_driver_init(LIBAROMA_FBP me) {
-  return LINUXFBDR_init(me);
+  const char * backend = getenv("AROMA_DISPLAY_BACKEND");
+  if (backend && (strcmp(backend, "drm") == 0)) {
+    return DRMFB_init(me);
+  }
+  if (LINUXFBDR_init(me)) {
+    return 1;
+  }
+  if (backend && (strcmp(backend, "fbdev") == 0)) {
+    return 0;
+  }
+  ALOGI("libaroma fb: fbdev unavailable, trying DRM/KMS");
+  return DRMFB_init(me);
 } /* End of __linux_fb_driver_init */
 
 #endif /* __libaroma_linux_fb_driver_c__ */

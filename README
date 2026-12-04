@@ -4,7 +4,8 @@ Edited: by Phil, for PhilZ Touch
 
 * TWRP / PBRP compatibility target: Android 9-17
   See docs/RECOVERY.md for NDK builds, requirements and untested limitations.
-  DRM-only displays are not yet supported; device validation is required.
+  DRM-only displays are handled by a new DRM/KMS backend (see "Display
+  backends" in docs/RECOVERY.md); on-device validation is still required.
 
 * Build along CM source
   1. # just lunch and make for your device

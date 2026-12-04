@@ -9,16 +9,56 @@ not the Android OS version. Stock recovery and fastbootd are not targets.
 
 * TWRP or PBRP must allow unsigned legacy update-binary ZIPs and direct display
   and input access. Match the binary ABI to the **recovery**, not the installed OS.
-* The existing backend requires a usable `/dev/graphics/fb0` or `/dev/fb0`
-  framebuffer (16/32-bit) or its supported legacy Qualcomm overlay. DRM/KMS-only
-  display hardware is **not supported yet**. Startup now reports failure instead
-  of continuing with an uninitialized graphics context.
+* Display backends are tried in order: the legacy `/dev/graphics/fb0` or
+  `/dev/fb0` framebuffer (16/32-bit, including the legacy Qualcomm overlay),
+  then DRM/KMS (`/dev/dri/card*`) for DRM-only devices such as msm_drm/SDE
+  phones. When neither is usable, startup reports failure instead of
+  continuing with an uninitialized graphics context. See **Display backends**
+  below.
 * Recovery must mount/decrypt storage first. AROMA does not implement FBE/metadata
   decryption, dynamic-partition setup, AVB changes, or logical partition mapping.
   Do not remount system/vendor read-write on modern devices to work around this.
 * No Android release check is used: display, kernel, ABI, SELinux policy and
   recovery capabilities determine compatibility. Android 9–17 device testing
   remains required, including touch, orientation, display return and encryption.
+
+## Display backends
+
+`AROMA_DISPLAY_BACKEND` selects the backend: unset or `auto` (default) tries
+fbdev first and falls back to DRM/KMS; `fbdev` and `drm` force a single backend.
+
+The DRM/KMS backend (no libdrm dependency; the small kernel uAPI subset is
+vendored) has two paths:
+
+* **Borrow — the normal TWRP/PBRP case.** The recovery UI holds DRM master and
+  keeps scanning out its own dumb buffer while AROMA runs (the updater
+  SIGSTOPs the recovery). AROMA cannot take master, so it maps that live
+  scanout buffer (`GETFB2`/`GETFB` + `MAP_DUMB`) and renders directly into it
+  without changing the display mode. Exporting the buffer handle requires
+  root (`CAP_SYS_ADMIN`), which recovery has. On exit AROMA only drops its
+  handle; the recovery redraws its own UI on resume, exactly like the fbdev
+  backend. The scanout pixel format comes from `GETFB2` (kernel ≥ 4.15),
+  otherwise from the recovery's `ro.minui.pixel_format` property using TWRP's
+  mapping (e.g. `RGBX_8888` → `DRM_FORMAT_XBGR8888`), defaulting to XRGB8888.
+  Tiled/compressed or multi-plane scanout buffers are rejected with a clear
+  error. Command-mode panels that only refresh on explicit uploads may not
+  update in this path (`DIRTYFB` needs master); video-mode panels — virtually
+  all modern phones — scan out continuously.
+* **Master — headless recoveries.** When nothing else holds DRM master, AROMA
+  takes it, creates two dumb buffers, modesets the connected connector
+  (preferred mode) and page-flips synchronized to vblank events, with a
+  synchronous `SETCRTC` fallback. The previous CRTC state is saved and
+  restored on exit.
+
+Debug knobs: `AROMA_DRM_DEVICE=/dev/dri/cardN` skips card enumeration;
+`AROMA_DRM_FORMAT=xrgb8888|xbgr8888|argb8888|abgr8888|rgba8888|bgra8888|rgb565`
+overrides the scanout format when red/blue look swapped on kernels without
+`GETFB2` and without the minui property.
+
+The DRM paths are covered by device-free regression tests (pixel layouts,
+ioctl sequences, borrow/master selection, failure cleanup, CRTC restoration)
+but **still need on-device validation**: launch/exit, recovery display
+restoration, colors, touch and keys on each target device.
 
 ## Standalone NDK build
 
@@ -76,6 +116,13 @@ CI now enables `AROMA_BUILD_TESTS` and runs:
   truncated/invalid/missing archives, entry bounds, too-small buffers and actual
   file extraction. Checked arithmetic is exercised at signed/unsigned limits.
 * Native pseudo-terminal creation and data transfer (with a bounded select).
+* DRM backend regression: the production DRM driver runs against an emulated
+  kernel DRM interface (a FIFO stands in for the card, ioctls/mmap are
+  linker-wrapped), covering the borrow and master paths, RGB565 conversion
+  for every supported scanout layout, failure cleanup and CRTC restoration.
+  No `/dev/dri` or display hardware is touched, so it also runs in the QEMU
+  chroot. Forced `fbdev`/`drm` startup with no display device must fail
+  cleanly with the recovery error message.
 * The same native test executable under QEMU ARM and AArch64, statically linked
   against Android libc. In the device-less root, PTY absence must fail cleanly.
 * The **actual update-binary extracted from the generated ZIP**, byte-compared

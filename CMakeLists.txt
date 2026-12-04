@@ -109,4 +109,19 @@ if(AROMA_BUILD_TESTS)
   if(ANDROID)
     target_link_options(recovery_native_tests PRIVATE -static)
   endif()
+
+  # DRM backend regression: production fb_drm.c against an emulated kernel
+  # DRM interface (FIFO card + wrapped ioctl/mmap). No display hardware or
+  # /dev/dri needed, so it also runs inside the QEMU chroot.
+  add_executable(drm_backend_tests tests/drm_backend_test.c)
+  target_include_directories(drm_backend_tests PRIVATE include libs src)
+  target_compile_definitions(drm_backend_tests PRIVATE _GNU_SOURCE)
+  target_compile_options(drm_backend_tests PRIVATE -fcommon -fgnu89-inline)
+  target_link_options(drm_backend_tests PRIVATE -Wl,--wrap=ioctl,--wrap=mmap)
+  target_link_libraries(drm_backend_tests PRIVATE m)
+  if(ANDROID)
+    target_link_options(drm_backend_tests PRIVATE -static)
+  else()
+    target_link_libraries(drm_backend_tests PRIVATE pthread)
+  endif()
 endif()
